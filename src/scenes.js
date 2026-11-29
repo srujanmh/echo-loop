@@ -94,6 +94,7 @@ class GameScene extends Phaser.Scene {
     const D = EL.LEVELS[this.lv]; this.D = D; this.cameras.main.setBackgroundColor(EL.NEON.bg);
     // backdrop grid
     const bg = this.add.graphics(); bg.lineStyle(1, 0x0c1633, 1); for (let x = 0; x < W; x += T) bg.lineBetween(x, 0, x, H); for (let y = 0; y < H; y += T) bg.lineBetween(0, y, W, y);
+    this.specks = []; for (let i = 0; i < 28; i++) { const sp = this.add.image(Phaser.Math.Between(0, W), Phaser.Math.Between(40, H), 'dot').setAlpha(Phaser.Math.FloatBetween(0.05, 0.22)).setScale(Phaser.Math.FloatBetween(0.5, 1.4)).setTint(Math.random() < 0.5 ? 0x00f0ff : 0xff2bd6); sp.vy = Phaser.Math.FloatBetween(4, 14); this.specks.push(sp); }
     // walls
     this.walls = this.physics.add.staticGroup();
     const addWall = (x, y, w, h) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) this.walls.create((x + i) * T + 16, (y + j) * T + 16, 'wall'); };
@@ -126,8 +127,12 @@ class GameScene extends Phaser.Scene {
     this.hudName = this.add.text(14, 8, `${this.lv + 1}. ${D.name}`, { fontFamily: FONT, fontSize: '18px', color: '#e4f6fa', fontStyle: 'bold' }).setDepth(11);
     this.hudInfo = this.add.text(W - 14, 8, '', { fontFamily: FONT, fontSize: '16px', color: '#9fb3cc' }).setOrigin(1, 0).setDepth(11);
     this.barBack = this.add.rectangle(W / 2, 17, 300, 12, 0x1b2d6e).setDepth(11); this.bar = this.add.rectangle(W / 2 - 150, 17, 300, 12, 0x00f0ff).setOrigin(0, 0.5).setDepth(12);
-    this.hint = this.add.text(W / 2, H - 52, D.hint, { fontFamily: FONT, fontSize: '16px', color: '#ffd23f', fontStyle: 'bold', backgroundColor: '#05060fcc', padding: { x: 10, y: 4 } }).setOrigin(0.5).setDepth(11);
+    this.hint = this.add.text(W / 2, 62, D.hint, { fontFamily: FONT, fontSize: '16px', color: '#ffd23f', fontStyle: 'bold', backgroundColor: '#05060fcc', padding: { x: 10, y: 4 } }).setOrigin(0.5).setDepth(11);
     this.flash = this.add.rectangle(W / 2, H / 2, W, H, 0xffffff, 0).setDepth(20);
+    const ban = this.add.text(W / 2, 200, `${this.lv + 1}. ${D.name}`, { fontFamily: FONT, fontSize: '58px', color: '#e4f6fa', fontStyle: 'bold' }).setOrigin(0.5).setDepth(30).setAlpha(0);
+    this.tweens.add({ targets: ban, alpha: 1, y: 190, duration: 350, yoyo: true, hold: 700, onComplete: () => ban.destroy() });
+    this.glowExit = this.add.image(this.exitSpr.x, this.exitSpr.y, 'exit').setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.3).setScale(1.5); this.tweens.add({ targets: this.glowExit, alpha: 0.08, yoyo: true, repeat: -1, duration: 900 });
+    this.trail = []; 
     this.dust = this.add.particles(0, 0, 'dot', { speed: { min: 20, max: 90 }, lifetime: 350, scale: { start: 0.8, end: 0 }, alpha: { start: 0.7, end: 0 }, emitting: false }).setDepth(5);
     EL.Mechanics.call('onLevelStart', this); EL.Audio.music(true);
     this.updateDoors(true);
@@ -185,6 +190,8 @@ class GameScene extends Phaser.Scene {
     // time
     this.elapsed += dt; this.samples.push({ t: this.elapsed, x: p.x, y: p.y, fl: p.flipX });
     this.echoes.forEach((e) => { const s = this.samplePos(e.samples, this.elapsed); if (s) { e.spr.setPosition(s.x, s.y).setFlipX(s.fl); } });
+    this.specks.forEach((sp) => { sp.y -= sp.vy * dt; if (sp.y < 40) { sp.y = H; sp.x = Phaser.Math.Between(0, W); } });
+    this.echoes.forEach((e) => { if (Math.random() < 0.5) { const g = this.add.image(e.spr.x, e.spr.y, 'echo').setAlpha(0.25).setDepth(3).setFlipX(e.spr.flipX); this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() }); } });
     this.updateDoors(false);
     EL.Mechanics.call('onUpdate', this, dt);
     // hazards, pickups, exit
