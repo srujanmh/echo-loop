@@ -53,8 +53,17 @@ src/scenes.js         Boot, Menu, How-to, Level select, Game scenes
 lib/phaser.min.js     Phaser 3.90.0 (MIT)
 ```
 
+## Levels
+1 BOOT · 2 FIRST ECHO · 3 TWO KEYS · 4 HIGH GROUND · 5 RELAY · 6 DOUBLE DECK · 7 TRIPLE LOCK · 8 CLIMB AND HOLD · 9 FIRST DOMINO · 10 CASCADE
+
+## Team
+- **Team name:** TEAM-VOID
+- **Participant:** Srujan M Hadagali
+- **GitHub:** srujanmh
+
 ## Known limitations
 - Phaser Arcade physics only; no rotation or rope physics.
+- Crates can be pushed off plates by the player in open areas; the domino levels place landing plates out of reach on purpose.
 - Audio starts after the first click or key press (browser autoplay rules).
 - Progress and best times are stored per browser in `localStorage`.
 - Touch controls were tested in emulation only.
