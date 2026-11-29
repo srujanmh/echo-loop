@@ -9,6 +9,16 @@ A 2D browser puzzle-platformer. Every 10 seconds time rewinds, and your previous
 ## Objective
 Reach the green portal in each level. Plates open doors of the same colour while someone (you or an echo) stands on them. Spikes send you back to the start of the loop. Collect shards for score.
 
+## Special mechanism: THE DOMINO PROTOCOL (Path A)
+Built after the 3:00 PM reveal. One action sets off a chain of connected consequences across interlinked systems:
+
+1. A **plate** is pressed by the player, an echo, or a **crate**.
+2. Linked **spike rows retract** and linked **latches release**.
+3. A released **crate falls** under gravity and lands on the next plate.
+4. That plate triggers the next link (more latches, doors) and so on.
+
+A live **CHAIN REACTION ×N** counter shows how many consequences fired. Levels 9 FIRST DOMINO (chain of 4) and 10 CASCADE (chain of 5) are built around it. It combines with the echo mechanic: an echo can set off the whole chain while you run ahead. Implementation: `domino()` in `src/scenes.js` plus `latch`, `crate` and retractable `spike` ops in `src/levels.js`; the `Mechanics` registry in `src/mechanics.js` is the extension point.
+
 ## Controls
 | Action | Keys |
 |---|---|
@@ -38,7 +48,7 @@ src/config.js         constants
 src/save.js           SaveManager (localStorage with in-memory fallback)
 src/audio.js          AudioManager (synthesised SFX and music)
 src/mechanics.js      Mechanics registry: extension point for new rules
-src/levels.js         level data (tile-based builder)
+src/levels.js         level data (tile-based builder, incl. domino pieces)
 src/scenes.js         Boot, Menu, How-to, Level select, Game scenes
 lib/phaser.min.js     Phaser 3.90.0 (MIT)
 ```

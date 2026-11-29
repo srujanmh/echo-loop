@@ -12,6 +12,7 @@ class BootScene extends Phaser.Scene {
     mk('spike', T, T, (g) => { g.fillStyle(0xff3b5c); for (let i = 0; i < 4; i++) g.fillTriangle(i * 8, T, i * 8 + 4, T - 20, i * 8 + 8, T); });
     mk('shard', 16, 16, (g) => { g.fillStyle(0xffd23f); g.fillTriangle(8, 0, 16, 8, 8, 16); g.fillTriangle(8, 0, 0, 8, 8, 16); });
     mk('exit', T, 56, (g) => { g.lineStyle(3, 0x7dff4f); g.strokeEllipse(16, 28, 26, 52); g.fillStyle(0x7dff4f, 0.25); g.fillEllipse(16, 28, 26, 52); });
+    mk('crate', 28, 28, (g) => { g.fillStyle(0x3a2a08); g.fillRect(0, 0, 28, 28); g.lineStyle(2, 0xffd23f); g.strokeRect(1, 1, 26, 26); g.lineBetween(1, 1, 27, 27); g.lineBetween(27, 1, 1, 27); });
     mk('dot', 6, 6, (g) => { g.fillStyle(0xffffff); g.fillRect(0, 0, 6, 6); });
     this.scene.start('Menu');
   }
@@ -102,7 +103,7 @@ class GameScene extends Phaser.Scene {
     D.walls.forEach((w) => addWall(w.x, w.y, w.w, w.h));
     // spikes
     this.spikeZones = [];
-    D.spikes.forEach((s) => { for (let i = 0; i < s.w; i++) { this.add.image((s.x + i) * T + 16, s.y * T + 16, 'spike'); const z = this.add.zone((s.x + i) * T + 16, s.y * T + 26, 26, 14); this.physics.add.existing(z, true); this.spikeZones.push(z); } });
+    D.spikes.forEach((s) => { for (let i = 0; i < s.w; i++) { const img = this.add.image((s.x + i) * T + 16, s.y * T + 16, 'spike'); const z = this.add.zone((s.x + i) * T + 16, s.y * T + 26, 26, 14); this.physics.add.existing(z, true); z.sid = s.id; z.img = img; z.off = false; this.spikeZones.push(z); } });
     // plates + doors
     this.plates = D.plates.map((p) => { const c = EL.COLORS[p.id]; const base = this.add.rectangle(p.x * T + 16, (p.y + 1) * T - 3, 30, 6, c, 0.9); const glow = this.add.rectangle(p.x * T + 16, (p.y + 1) * T - 3, 38, 12, c, 0.15); return Object.assign({ base, glow, on: false, cx: p.x * T + 16, top: (p.y + 1) * T }, p); });
     this.doors = D.doors.map((d) => { const c = EL.COLORS[d.id]; const r = this.add.rectangle(d.x * T + 16, (d.y + d.h / 2) * T, 26, d.h * T, c, 0.55).setStrokeStyle(2, c); this.physics.add.existing(r, true); return Object.assign({ r, open: false, rect: new Phaser.Geom.Rectangle(d.x * T + 3, d.y * T, 26, d.h * T) }, d); });
@@ -115,6 +116,15 @@ class GameScene extends Phaser.Scene {
     this.spawn = { x: D.spawn.x * T + 16, y: (D.spawn.y + 1) * T - 14 };
     this.player = this.physics.add.sprite(this.spawn.x, this.spawn.y, 'player'); this.player.setCollideWorldBounds(true).setMaxVelocity(400, 900);
     this.physics.add.collider(this.player, this.walls); this.doors.forEach((d) => (d.coll = this.physics.add.collider(this.player, d.r)));
+    // Domino pieces: latches hold crates until their plate is triggered; crates fall and press plates
+    this.latchGroup = this.physics.add.staticGroup(); this.latches = [];
+    (D.latches || []).forEach((l) => { for (let i = 0; i < l.w; i++) { const sp = this.latchGroup.create((l.x + i) * T + 16, l.y * T + 16, 'wall').setTint(EL.COLORS[l.id]); sp.lid = l.id; this.latches.push(sp); } });
+    this.crates = (D.crates || []).map((c) => { const spr = this.physics.add.image(c.x * T + 16, (c.y + 1) * T - 14, 'crate').setDrag(600, 0).setBounce(0).setCollideWorldBounds(true).setDepth(4); spr.start = { x: spr.x, y: spr.y }; return spr; });
+    this.crateGroup = this.physics.add.group(this.crates);
+    this.physics.add.collider(this.crateGroup, this.walls); this.physics.add.collider(this.crateGroup, this.latchGroup); this.physics.add.collider(this.crateGroup, this.crateGroup);
+    this.doors.forEach((d) => this.physics.add.collider(this.crateGroup, d.r));
+    this.physics.add.collider(this.player, this.latchGroup); this.physics.add.collider(this.player, this.crateGroup);
+    this.triggered = {}; this.chainCount = 0; this.chainTimer = 0; this.chainText = null;
     this.physics.world.gravity.y = EL.GRAVITY;
     // state
     this.echoes = []; this.samples = []; this.elapsed = 0; this.totalTime = 0; this.loops = 0; this.deaths = 0; this.done = false; this.paused = false; this.coyote = 0; this.buffer = 0; this.wasGrounded = false; this.hintAlpha = 1;
@@ -143,10 +153,10 @@ class GameScene extends Phaser.Scene {
     mk(W - 80, H - 60, 120, 90, 'JUMP', () => { this.touch.jump = true; this.touch.jumpEdge = true; }, () => (this.touch.jump = false)); mk(W - 220, H - 60, 120, 90, '⟲', () => (this.touch.rewind = true), () => {});
   }
   samplePos(arr, t) { if (!arr.length) return null; if (t <= arr[0].t) return arr[0]; const last = arr[arr.length - 1]; if (t >= last.t) return last; let lo = 0, hi = arr.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (arr[m].t <= t) lo = m; else hi = m; } const a = arr[lo], b = arr[hi], f = (t - a.t) / Math.max(0.0001, b.t - a.t); return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, fl: a.fl }; }
-  actors() { return [this.player, ...this.echoes.map((e) => e.spr)]; }
+  actors() { return [this.player, ...this.echoes.map((e) => e.spr), ...this.crates]; }
   updateDoors(silent) {
     const objs = this.actors(); const pressed = {};
-    this.plates.forEach((p) => { const on = objs.some((o) => Math.abs(o.x - p.cx) < 18 && Math.abs(o.y + 14 - p.top) <= 6); if (on !== p.on && !silent) EL.Audio.sfx[on ? 'plate' : 'plateOff'](); p.on = on; if (on) pressed[p.id] = true; p.base.setFillStyle(EL.COLORS[p.id], on ? 1 : 0.5).setScale(1, on ? 0.5 : 1); p.glow.setAlpha(on ? 0.5 : 0.12); });
+    this.plates.forEach((p) => { const on = objs.some((o) => Math.abs(o.x - p.cx) < 18 && Math.abs(o.y + 14 - p.top) <= 6); const byCrate = on && this.crates.some((o) => Math.abs(o.x - p.cx) < 18 && Math.abs(o.y + 14 - p.top) <= 6); if (on !== p.on && !silent) { EL.Audio.sfx[on ? 'plate' : 'plateOff'](); if (on) this.domino(p, byCrate); } p.on = on; if (on) pressed[p.id] = true; p.base.setFillStyle(EL.COLORS[p.id], on ? 1 : 0.5).setScale(1, on ? 0.5 : 1); p.glow.setAlpha(on ? 0.5 : 0.12); });
     this.doors.forEach((d) => {
       const want = !!pressed[d.id]; let blocked = false;
       if (!want && d.open) { const pr = new Phaser.Geom.Rectangle(this.player.x - 10, this.player.y - 14, 20, 28); blocked = Phaser.Geom.Intersects.RectangleToRectangle(pr, d.rect) || this.echoes.some((e) => Phaser.Geom.Intersects.RectangleToRectangle(new Phaser.Geom.Rectangle(e.spr.x - 10, e.spr.y - 14, 20, 28), d.rect)); }
@@ -154,12 +164,25 @@ class GameScene extends Phaser.Scene {
       if (want !== d.open) { d.open = want; d.r.body.enable = !want; d.r.setFillStyle(EL.COLORS[d.id], want ? 0.07 : 0.55); if (!silent) EL.Audio.sfx.door(); }
     });
   }
+  domino(p, byCrate) {
+    // chain reaction: one trigger fans out into connected consequences (spikes, latches, crates, doors)
+    if (this.triggered[p.id]) return; this.triggered[p.id] = true; let n = byCrate ? 1 : 0, delay = 0;
+    const burst = (x, y, col) => { this.time.delayedCall(delay, () => { const e = this.add.particles(x, y, 'dot', { speed: { min: 40, max: 160 }, lifetime: 450, scale: { start: 1, end: 0 }, tint: col, emitting: false }).setDepth(25); e.explode(14); this.time.delayedCall(600, () => e.destroy()); }); };
+    this.spikeZones.filter((z) => z.sid === p.id && !z.off).forEach((z, i) => { z.off = true; if (i === 0) n++; this.time.delayedCall(delay + i * 70, () => { z.img.setVisible(false); EL.Audio.sfx.door(); }); burst(z.x, z.y - 6, EL.COLORS[p.id]); });
+    const ls = this.latches.filter((l) => l.lid === p.id); if (ls.length) { n++; delay += 120; ls.forEach((l) => { burst(l.x, l.y, EL.COLORS[p.id]); this.time.delayedCall(delay, () => { l.body.enable = false; l.setVisible(false); EL.Audio.sfx.door(); }); }); }
+    if (this.doors.some((d) => d.id === p.id)) n++;
+    this.chainCount += n; this.chainTimer = 3.5;
+    if (this.chainCount >= 2) { if (this.chainText) this.chainText.destroy(); this.chainText = this.add.text(W / 2, 98, `CHAIN REACTION  ×${this.chainCount}`, { fontFamily: FONT, fontSize: '30px', color: '#ffd23f', fontStyle: 'bold', stroke: '#05060f', strokeThickness: 5 }).setOrigin(0.5).setDepth(35); this.tweens.add({ targets: this.chainText, scale: { from: 1.5, to: 1 }, duration: 200 }); }
+  }
   rewind(save) {
     if (this.done) return;
     if (save && this.samples.length > 15) { const spr = this.add.image(this.spawn.x, this.spawn.y, 'echo').setAlpha(0.75).setDepth(4); this.echoes.push({ samples: this.samples, spr }); if (this.echoes.length > EL.MAX_ECHOES) { const o = this.echoes.shift(); o.spr.destroy(); } }
     this.totalTime += this.elapsed; this.loops++; this.samples = []; this.elapsed = 0; this.player.setPosition(this.spawn.x, this.spawn.y).setVelocity(0, 0);
     this.flash.setFillStyle(0x00f0ff, 0.35); this.tweens.add({ targets: this.flash, alpha: 0, duration: 350 }); EL.Audio.sfx.rewind();
     this.echoes.forEach((e) => e.spr.setPosition(this.spawn.x, this.spawn.y));
+    this.triggered = {}; this.chainCount = 0; if (this.chainText) { this.chainText.destroy(); this.chainText = null; }
+    this.latches.forEach((l) => { l.body.enable = true; l.setVisible(true); }); this.spikeZones.forEach((z) => { z.off = false; if (z.img) z.img.setVisible(true); });
+    this.crates.forEach((c) => { c.setPosition(c.start.x, c.start.y).setVelocity(0, 0); });
     EL.Mechanics.call('onRewind', this); this.updateDoors(true);
   }
   die() {
@@ -193,10 +216,11 @@ class GameScene extends Phaser.Scene {
     this.specks.forEach((sp) => { sp.y -= sp.vy * dt; if (sp.y < 40) { sp.y = H; sp.x = Phaser.Math.Between(0, W); } });
     this.echoes.forEach((e) => { if (Math.random() < 0.5) { const g = this.add.image(e.spr.x, e.spr.y, 'echo').setAlpha(0.25).setDepth(3).setFlipX(e.spr.flipX); this.tweens.add({ targets: g, alpha: 0, duration: 380, onComplete: () => g.destroy() }); } });
     this.updateDoors(false);
+    if (this.chainTimer > 0) { this.chainTimer -= dt; if (this.chainTimer <= 0 && this.chainText) { this.tweens.add({ targets: this.chainText, alpha: 0, duration: 400 }); } }
     EL.Mechanics.call('onUpdate', this, dt);
     // hazards, pickups, exit
     const pr = new Phaser.Geom.Rectangle(p.x - 9, p.y - 13, 18, 26);
-    if (this.spikeZones.some((z) => Phaser.Geom.Intersects.RectangleToRectangle(pr, new Phaser.Geom.Rectangle(z.x - z.width / 2, z.y - z.height / 2, z.width, z.height)))) return this.die();
+    if (this.spikeZones.some((z) => !z.off && Phaser.Geom.Intersects.RectangleToRectangle(pr, new Phaser.Geom.Rectangle(z.x - z.width / 2, z.y - z.height / 2, z.width, z.height)))) return this.die();
     this.shards.forEach((s) => { if (!s.got && Phaser.Math.Distance.Between(p.x, p.y, s.spr.x, s.spr.y) < 22) { s.got = true; s.spr.setVisible(false); this.collected++; EL.Audio.sfx.shard(); this.dust.emitParticleAt(s.spr.x, s.spr.y, 8); } });
     if (Phaser.Geom.Intersects.RectangleToRectangle(pr, this.exitRect)) return this.win();
     if (J(k.q) || this.touch.rewind) { this.touch.rewind = false; this.rewind(true); return; }
