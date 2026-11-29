@@ -34,5 +34,15 @@
       g.spike(14, 15, 12); g.wall(15, 14, 3, 1); g.wall(19, 12, 3, 1); g.wall(23, 10, 3, 1);
       g.plate(24, 9, 'b'); g.door(27, 1, 15, 'b'); g.exit(28, 15); g.shard(20, 11); g.shard(16, 13);
     })
+    ,L('TRIPLE LOCK', 'THREE PLATES, THREE DOORS. BUILD A CHOIR OF ECHOES', (g) => {
+      g.plate(4, 15, 'a'); g.plate(8, 15, 'b'); g.plate(12, 15, 'c');
+      g.door(16, 1, 15, 'a'); g.door(20, 1, 15, 'b'); g.door(24, 1, 15, 'c');
+      g.spike(18, 15, 1); g.spike(23, 15, 1); g.shard(10, 12); g.wall(9, 13, 3, 1); g.shard(26, 14);
+    })
+    ,L('CLIMB AND HOLD', 'ECHO ONE SITS ON HIGH GROUND. ECHO TWO HOLDS THE LAST DOOR', (g) => {
+      g.spike(3, 15, 14); g.wall(5, 14, 3, 1); g.wall(9, 12, 3, 1); g.wall(13, 10, 3, 1);
+      g.plate(14, 9, 'a'); g.door(20, 1, 15, 'a'); g.plate(23, 15, 'b'); g.door(26, 1, 15, 'b'); g.exit(28, 15);
+      g.shard(10, 11); g.shard(24, 13);
+    })
   ];
 })();
