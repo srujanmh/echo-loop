@@ -6,6 +6,8 @@ A 2D browser puzzle-platformer. Every 10 seconds time rewinds, and your previous
 
 **Play online:** https://srujanmh.github.io/echo-loop/
 
+**Documentation and walkthrough:** [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md) ([PDF](docs/ECHO-LOOP-Documentation.pdf))
+
 ## Objective
 Reach the green portal in each level. Plates open doors of the same colour while someone (you or an echo) stands on them. Spikes send you back to the start of the loop. Collect shards for score.
 
