@@ -29,5 +29,10 @@
       g.plate(5, 15, 'a'); g.door(10, 1, 15, 'a'); g.plate(15, 15, 'b'); g.door(20, 1, 15, 'b');
       g.spike(23, 15, 3); g.shard(13, 14); g.shard(24, 12);
     })
+    ,L('DOUBLE DECK', 'ECHO ONE OPENS THE DOOR. ECHO TWO CLIMBS TO THE SECOND PLATE', (g) => {
+      g.plate(6, 15, 'a'); g.door(12, 1, 15, 'a');
+      g.spike(14, 15, 12); g.wall(15, 14, 3, 1); g.wall(19, 12, 3, 1); g.wall(23, 10, 3, 1);
+      g.plate(24, 9, 'b'); g.door(27, 1, 15, 'b'); g.exit(28, 15); g.shard(20, 11); g.shard(16, 13);
+    })
   ];
 })();

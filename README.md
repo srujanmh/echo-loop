@@ -4,6 +4,8 @@
 
 A 2D browser puzzle-platformer. Every 10 seconds time rewinds, and your previous run replays as an **echo** that cooperates with you: stand on a pressure plate as your echo, then walk through the door as yourself. Stack up to three echoes to solve chain puzzles.
 
+**Play online:** https://srujanmh.github.io/echo-loop/
+
 ## Objective
 Reach the green portal in each level. Plates open doors of the same colour while someone (you or an echo) stands on them. Spikes send you back to the start of the loop. Collect shards for score.
 
