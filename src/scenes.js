@@ -171,6 +171,8 @@ class GameScene extends Phaser.Scene {
     this.spikeZones.filter((z) => z.sid === p.id && !z.off).forEach((z, i) => { z.off = true; if (i === 0) n++; this.time.delayedCall(delay + i * 70, () => { z.img.setVisible(false); EL.Audio.sfx.door(); }); burst(z.x, z.y - 6, EL.COLORS[p.id]); });
     const ls = this.latches.filter((l) => l.lid === p.id); if (ls.length) { n++; delay += 120; ls.forEach((l) => { burst(l.x, l.y, EL.COLORS[p.id]); this.time.delayedCall(delay, () => { l.body.enable = false; l.setVisible(false); EL.Audio.sfx.door(); }); }); }
     if (this.doors.some((d) => d.id === p.id)) n++;
+    const core = byCrate || ls.length > 0 || this.spikeZones.some((z) => z.sid === p.id);
+    if (!core && this.chainCount === 0) return; // ordinary plate+door: not a chain reaction
     this.chainCount += n; this.chainTimer = 3.5;
     if (this.chainCount >= 2) { if (this.chainText) this.chainText.destroy(); this.chainText = this.add.text(W / 2, 98, `CHAIN REACTION  ×${this.chainCount}`, { fontFamily: FONT, fontSize: '30px', color: '#ffd23f', fontStyle: 'bold', stroke: '#05060f', strokeThickness: 5 }).setOrigin(0.5).setDepth(35); this.tweens.add({ targets: this.chainText, scale: { from: 1.5, to: 1 }, duration: 200 }); }
   }
