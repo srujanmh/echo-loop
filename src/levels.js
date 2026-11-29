@@ -1,0 +1,33 @@
+// Level data. Tile coordinates, 30 x 17 grid; row 16 is the floor, ground-standing row is 15.
+// Builder ops: wall(x,y,w,h) spike(x,y,w) plate(x,y,id) door(x,y,h,id) shard(x,y)
+(function () {
+  function L(name, hint, build) {
+    const d = { name, hint, walls: [], spikes: [], plates: [], doors: [], shards: [], spawn: { x: 2, y: 15 }, exit: { x: 27, y: 15 } };
+    const api = {
+      wall: (x, y, w, h) => d.walls.push({ x, y, w, h }), spike: (x, y, w) => d.spikes.push({ x, y, w }),
+      plate: (x, y, id) => d.plates.push({ x, y, id }), door: (x, y, h, id) => d.doors.push({ x, y, h, id }),
+      shard: (x, y) => d.shards.push({ x, y }), spawn: (x, y) => (d.spawn = { x, y }), exit: (x, y) => (d.exit = { x, y })
+    };
+    build(api); return d;
+  }
+  EL.LEVELS = [
+    L('BOOT', 'ARROWS / WASD MOVE  ·  SPACE JUMP  ·  REACH THE PORTAL', (g) => {
+      g.wall(9, 14, 4, 1); g.wall(15, 12, 4, 1); g.wall(21, 14, 3, 1);
+      g.shard(10, 13); g.shard(16, 11); g.shard(22, 13);
+    }),
+    L('FIRST ECHO', 'STAND ON THE PLATE, PRESS Q: YOUR PAST SELF HOLDS IT WHILE YOU RUN', (g) => {
+      g.plate(8, 15, 'a'); g.door(16, 1, 15, 'a'); g.shard(12, 12); g.wall(11, 13, 3, 1); g.shard(24, 14);
+    }),
+    L('TWO KEYS', 'TWO PLATES, TWO DOORS: STACK TWO ECHOES', (g) => {
+      g.plate(6, 15, 'a'); g.plate(12, 15, 'b'); g.door(18, 1, 15, 'a'); g.door(22, 1, 15, 'b'); g.shard(9, 12); g.wall(8, 13, 3, 1); g.shard(25, 14);
+    }),
+    L('HIGH GROUND', 'THE PLATE IS UP THERE. MIND THE SPIKES', (g) => {
+      g.spike(3, 15, 14); g.wall(5, 14, 3, 1); g.wall(9, 12, 3, 1); g.wall(13, 10, 3, 1);
+      g.plate(14, 9, 'a'); g.door(20, 1, 15, 'a'); g.shard(10, 11); g.shard(23, 14);
+    }),
+    L('RELAY', 'THE SECOND PLATE IS BEHIND THE FIRST DOOR', (g) => {
+      g.plate(5, 15, 'a'); g.door(10, 1, 15, 'a'); g.plate(15, 15, 'b'); g.door(20, 1, 15, 'b');
+      g.spike(23, 15, 3); g.shard(13, 14); g.shard(24, 12);
+    })
+  ];
+})();
